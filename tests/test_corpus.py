@@ -156,3 +156,15 @@ def test_image_pages_fit_mediabox_and_show_text(corpus):
             else:
                 assert ink < 0.0002, ("빈 쪽에 잉크", e["file"], info["index"], ink)
     assert rot_seen >= 1  # /Rotate 쪽이 코퍼스에 실제로 있고 검사되었다
+
+
+def test_default_output_is_outside_repo():
+    """기본 출력은 저장소 밖(임시 폴더): 긴 경로 시험 파일이 백업 대상에 생기지 않게."""
+    import tempfile
+    from pathlib import Path
+
+    from scaninbox_corpus.generate import DEFAULT_OUT
+
+    repo = Path(__file__).resolve().parents[1]
+    assert DEFAULT_OUT.parent == Path(tempfile.gettempdir())
+    assert repo not in DEFAULT_OUT.resolve().parents
