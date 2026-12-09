@@ -1,8 +1,8 @@
 """입력 무변경 검증: 폴더의 이름·크기·SHA-256·mtime 스냅샷을 만들고 전후를 대조한다.
 
-    python -m scaninbox_corpus.snapshot create corpus_out/input -o before.json
+    python -m scaninbox_corpus.snapshot create <OUT>/input -o before.json
     ... (미리보기 등 시험 대상 동작) ...
-    python -m scaninbox_corpus.snapshot verify corpus_out/input before.json
+    python -m scaninbox_corpus.snapshot verify <OUT>/input before.json
 
 PILOT.md 필수 통과 조건 "무변경 preview 에서 파일명·본문·mtime·위치가 전후 동일"을 프로그램으로 확인한다.
 파일을 읽는 것만으로는 mtime 이 바뀌지 않는다. 차이가 있으면 종료 코드 1.

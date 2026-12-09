@@ -1,7 +1,7 @@
 """`입력 등록 = 완료 + 보류 + 실패 + 미착수` 대조.
 
-    python -m scaninbox_corpus.reconcile --manifest corpus_out/manifest.json \
-        --ledger run_ledger.json --input-dir corpus_out/input --done-dir done/
+    python -m scaninbox_corpus.reconcile --manifest <OUT>/manifest.json \
+        --ledger run_ledger.json --input-dir <OUT>/input --done-dir done/
 
 대상 도구(OSS 조합 또는 자체 앱)가 남긴 실행 기록(ledger)을 정답 manifest 와 실제 폴더 상태에 대조한다.
 기록 형식은 schema/ledger.schema.json 을 따른다:

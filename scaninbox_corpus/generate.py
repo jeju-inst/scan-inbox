@@ -1,8 +1,9 @@
 """합성 코퍼스 생성기.
 
-    python -m scaninbox_corpus.generate --out corpus_out --seed 20261105
+    python -m scaninbox_corpus.generate --seed 20261105        # 기본 출력: <시스템 임시 폴더>/scaninbox_corpus_out
 
-출력(모두 .gitignore 대상 디렉터리에 만든다):
+출력(기본은 시스템 임시 폴더. 저장소 안에 만들면 일부러 넣은 아주 긴 경로 때문에
+백업 도구가 멈출 수 있다. --out 으로 바꿀 때도 백업 대상 밖을 권한다):
     <out>/input/               스캔 폴더 모사. 시험 입력.
     <out>/done_preexisting/    완료 폴더에 이미 있는 파일(이름 충돌 시험용)
     <out>/manifest.json        정답 manifest (schema/manifest.schema.json)
@@ -10,6 +11,8 @@
 같은 seed·폰트·라이브러리 버전이면 바이트 단위로 같은 파일이 나온다(결정적).
 """
 from __future__ import annotations
+
+import tempfile
 
 import argparse
 import hashlib
@@ -318,9 +321,13 @@ def generate(out: Path, *, seed: int = DEFAULT_SEED, dpi: int = 150, font_path: 
     return manifest
 
 
+DEFAULT_OUT = Path(tempfile.gettempdir()) / "scaninbox_corpus_out"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="합성 코퍼스 생성기(완전 가상 문서)")
-    ap.add_argument("--out", default="corpus_out", help="출력 디렉터리(.gitignore 대상이어야 함)")
+    ap.add_argument("--out", default=str(DEFAULT_OUT),
+                    help=f"출력 디렉터리(기본 {DEFAULT_OUT}). 저장소·백업 대상 폴더 밖을 권장")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
     ap.add_argument("--dpi", type=int, default=150)
     ap.add_argument("--font", default=None, help="한글 TTF 경로(기본: 나눔바른고딕 탐색)")
