@@ -8,7 +8,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from scaninbox import cli
-from scaninbox.llm_title import LLM_REASON, OllamaTitleExtractor, date_supported, title_supported
+from scaninbox.llm_title import (LLM_REASON, VISION_REASON, OllamaTitleExtractor, date_supported, date_valid,
+                                  same_title, title_plausible, title_supported)
 from scaninbox.pathsafe import sanitize_component
 from scaninbox.title import RuleTitleExtractor
 
@@ -145,3 +146,72 @@ def test_unexpected_envelope_falls_back(raw, monkeypatch):
     monkeypatch.setattr(ur, "urlopen", lambda *a, **k: _R(raw.encode()))
     p = OllamaTitleExtractor(url="http://127.0.0.1:1", model="fake").propose(None, [PAGE])
     assert LLM_REASON not in p.review_reasons
+
+
+# ---- 이미지 모드 -------------------------------------------------------------------------------
+
+def _pdf(tmp_path, text="가상 문서"):
+    from reportlab.pdfgen import canvas
+    p = tmp_path / "v.pdf"
+    c = canvas.Canvas(str(p))
+    c.drawString(72, 720, text)
+    c.save()
+    return p
+
+
+def _vx(url):
+    return OllamaTitleExtractor(url=url, model="fake-vl", timeout_s=5, vision=True)
+
+
+def test_vision_title_used_when_ocr_garbled(server, tmp_path):
+    pytest.importorskip("pypdfium2")
+    _Fake.answer = {"title": "가상 시설 종합계획 수정계획", "date": "2026-03-05", "confidence": "high"}
+    p = _vx(server).propose(_pdf(tmp_path), ["7l 상 Al 셜 | QX ol\n"])
+    assert p.title == "가상 시설 종합계획 수정계획" and p.doc_date == "2026-03-05"
+    assert VISION_REASON in p.review_reasons
+    req = _Fake.requests[0]
+    assert req["model"] == "fake-vl" and len(req["images"]) == 1 and "이미지" in req["prompt"]
+
+
+def test_vision_agreeing_with_confident_rule_keeps_rule(server, tmp_path):
+    pytest.importorskip("pypdfium2")
+    _Fake.answer = {"title": "가상 시설 운영계획", "date": None, "confidence": "high"}
+    p = _vx(server).propose(_pdf(tmp_path), ["가상 시설 운영 계획\n2026. 3. 5.\n1. 배경: 가상.\n"])
+    assert p.title == "가상 시설 운영 계획" and not p.review_reasons
+
+
+def test_vision_overrides_confident_but_different_rule(server, tmp_path):
+    pytest.importorskip("pypdfium2")
+    _Fake.answer = {"title": "가상 학생 검사 결과 안내문", "date": None, "confidence": "high"}
+    p = _vx(server).propose(_pdf(tmp_path), ["가상시 가상구 가상로 123\n본문\n"])
+    assert p.title == "가상 학생 검사 결과 안내문" and VISION_REASON in p.review_reasons
+
+
+def test_vision_low_confidence_falls_back_to_text_path(server, tmp_path):
+    pytest.importorskip("pypdfium2")
+    _Fake.answer = {"title": "아무거나", "date": None, "confidence": "low"}
+    p = _vx(server).propose(_pdf(tmp_path), [PAGE])
+    assert VISION_REASON not in p.review_reasons
+    assert len(_Fake.requests) == 2 and "images" not in _Fake.requests[1]
+
+
+def test_vision_without_pdf_uses_text_path(server):
+    _Fake.answer = {"title": "가상 시설 종합계획 수정 보완 추진 상황보고", "date": None, "confidence": "high"}
+    p = _vx(server).propose(None, [PAGE])
+    assert LLM_REASON in p.review_reasons and "images" not in _Fake.requests[0]
+
+
+def test_vision_guards():
+    assert same_title("제107회 전국체전 설문조사", "제 107 회 전국체전 설문 조사")
+    assert not same_title("경기도 고양시 가상로 1", "가상 학생 검사 결과 안내문")
+    assert date_valid("2026-02-30") is None and date_valid("1999-01-01") is None and date_valid("2026-03-05")
+    assert not title_plausible("2026.") and title_plausible("가상 계획")
+
+
+def test_cli_vision_engine_default_model(monkeypatch):
+    monkeypatch.delenv("SCANINBOX_OLLAMA_MODEL", raising=False)
+    p = cli.build_parser()
+    ex = cli._create_title_extractor(p.parse_args(["--title-engine", "ollama-vision", "status"]))
+    assert ex.vision and ex.model == "qwen3.8:27b"
+    ex = cli._create_title_extractor(p.parse_args(["--title-engine", "ollama", "status"]))
+    assert not ex.vision and ex.model == "qwen3:30b-a3b"
