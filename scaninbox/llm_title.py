@@ -78,11 +78,9 @@ def title_plausible(title: str) -> bool:
 
 
 def same_title(a: str, b: str) -> bool:
-    """두 제목이 사실상 같은지(띄어쓰기 무시, 짧은 쪽 2글자 묶음의 80% 이상이 겹침)."""
-    ba, bb = _bigrams(a), _bigrams(b)
-    if not ba or not bb:
-        return False
-    return len(ba & bb) / min(len(ba), len(bb)) >= 0.8
+    """두 제목이 같은지. 띄어쓰기·문장부호만 무시하고 글자·숫자는 전부 같아야 한다(일부만 같으면 다른 제목)."""
+    ka, kb = (re.sub(r"[^0-9A-Za-z가-힣]", "", x or "").lower() for x in (a, b))
+    return bool(ka) and ka == kb
 
 
 def date_valid(date: Optional[str]) -> Optional[str]:

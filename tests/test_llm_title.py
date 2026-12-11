@@ -203,7 +203,10 @@ def test_vision_without_pdf_uses_text_path(server):
 
 def test_vision_guards():
     assert same_title("제107회 전국체전 설문조사", "제 107 회 전국체전 설문 조사")
+    assert same_title("가상 성장평가 기록지", "「가상 성장평가기록지」")
     assert not same_title("경기도 고양시 가상로 1", "가상 학생 검사 결과 안내문")
+    assert not same_title("가상 시설 운영계획", "2026년도 가상 시설 안전관리 운영계획")  # 일부만 같음
+    assert not same_title("2025년 가상 계획", "2026년 가상 계획")
     assert date_valid("2026-02-30") is None and date_valid("1999-01-01") is None and date_valid("2026-03-05")
     assert not title_plausible("2026.") and title_plausible("가상 계획")
 
