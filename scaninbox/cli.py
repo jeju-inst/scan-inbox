@@ -47,11 +47,11 @@ def _create_title_extractor(args: argparse.Namespace):
     engine = getattr(args, "title_engine", None) or os.environ.get("SCANINBOX_TITLE_ENGINE") or "rule"
     if engine == "rule":
         return RuleTitleExtractor()
-    if engine == "ollama":
+    if engine in ("ollama", "ollama-vision"):
         url = getattr(args, "ollama_url", None) or os.environ.get("SCANINBOX_OLLAMA_URL") or llm_title.DEFAULT_URL
-        model = getattr(args, "ollama_model", None) or os.environ.get("SCANINBOX_OLLAMA_MODEL") or llm_title.DEFAULT_MODEL
-        return llm_title.OllamaTitleExtractor(url=url, model=model)
-    raise ValueError(f"알 수 없는 제목 엔진: {engine!r} (rule 또는 ollama)")
+        model = getattr(args, "ollama_model", None) or os.environ.get("SCANINBOX_OLLAMA_MODEL") or None
+        return llm_title.OllamaTitleExtractor(url=url, model=model, vision=engine == "ollama-vision")
+    raise ValueError(f"알 수 없는 제목 엔진: {engine!r} (rule, ollama, ollama-vision)")
 
 
 def _create_pipeline(args: argparse.Namespace, create_dirs: bool = False) -> Pipeline:
@@ -279,10 +279,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--input-dir", "-i", help="입력 스캔 폴더 경로")
     parser.add_argument("--done-dir", "-d", help="완료 최종본 폴더 경로")
     parser.add_argument("--backup-dir", "-b", help="원본 보관 백업 폴더 경로")
-    parser.add_argument("--title-engine", choices=["rule", "ollama"],
-                        help="제목 제안 엔진 (기본 rule. ollama 는 로컬 LLM, 환경변수 SCANINBOX_TITLE_ENGINE)")
+    parser.add_argument("--title-engine", choices=["rule", "ollama", "ollama-vision"],
+                        help="제목 제안 엔진 (기본 rule. ollama 는 로컬 LLM 에 첫 쪽 OCR 텍스트를, ollama-vision 은 첫 쪽 "
+                             "이미지를 먼저 보낸다. 환경변수 SCANINBOX_TITLE_ENGINE)")
     parser.add_argument("--ollama-url", help=f"Ollama 서버 주소 (기본 {llm_title.DEFAULT_URL}, 환경변수 SCANINBOX_OLLAMA_URL)")
-    parser.add_argument("--ollama-model", help=f"Ollama 모델 (기본 {llm_title.DEFAULT_MODEL}, 환경변수 SCANINBOX_OLLAMA_MODEL)")
+    parser.add_argument("--ollama-model", help=f"Ollama 모델 (기본 {llm_title.DEFAULT_MODEL}, 이미지 모드 {llm_title.DEFAULT_VISION_MODEL}, "
+                             "환경변수 SCANINBOX_OLLAMA_MODEL)")
 
     subparsers = parser.add_subparsers(dest="subcommand", required=True)
 
